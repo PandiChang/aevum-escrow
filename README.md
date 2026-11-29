@@ -1,0 +1,130 @@
+# AevumEscrow — merchant checkout escrow for tUSD8 on Aevum Testnet
+
+Built for **Aevum Builder Challenge #1** (DoraHacks / QDay), build window
+16 Nov – 11 Dec 2026. Solo entry. MIT licensed.
+
+- Challenge page: https://dorahacks.io/hackathon/qday/detail
+- QDay page: https://qday.io/builder-challenge
+- Starter-kit docs (reference only — this contract is written from scratch):
+  https://aevum-starter-kit.vercel.app/docs
+- Prize pool: **$1,500 in USDT** (1st $800 / 2nd $500 / 3rd $200; USDT ≈ $1)
+- Submissions close: **11 Dec 2026, 08:00 UTC** (16:00 CST)
+- Judging: 12–14 Dec 2026. Demo Day: **15 Dec 2026, 06:00 UTC** (14:00 CST),
+  top 5 present live (pre-recorded video cannot replace attendance).
+
+## The problem
+
+Stablecoin checkout today is "pay first, hope for the best": the buyer sends
+tUSD8 straight to the merchant and has no recourse if the goods never arrive,
+while the merchant has no proof the buyer will not charge back. Small merchants
+and buyers have no cheap, trust-minimized middle ground.
+
+## The solution — one end-to-end flow
+
+`AevumEscrow` (contracts/AevumEscrow.sol) holds tUSD8 for one invoice:
+
+1. **Merchant registers a payee name** (`registerPayee`, optional, one-time).
+2. **Buyer creates an order** (`createOrder`): locks the exact tUSD8 amount,
+   with a delivery deadline (max 30 days). If the merchant registered a name,
+   the buyer must pass that exact name — a Confirmation-of-Payee check that
+   stops payments to a mistyped or spoofed address.
+3. **Merchant marks delivered** (`markDelivered`).
+4. **Buyer confirms receipt** (`confirmReceipt`) → the full amount releases
+   to the merchant. No fees, no partial release.
+
+Safety rails (all enforced on-chain):
+
+- Merchant never delivers by the deadline → buyer refunds (`refund`).
+- Buyer never confirms after delivery → anyone can release after the
+  deadline (`releaseAfterDeadline`); a buyer cannot grief the merchant
+  by stalling forever.
+- Buyer can cancel before delivery (`cancel`) for an immediate full refund.
+- Checks-effects-interactions + a reentrancy guard on every fund-moving
+  function; no admin backdoor, no upgrade path, no fee collector.
+- Every state is terminal exactly once (Released / Refunded / Cancelled).
+
+Tracks: **Invoice Payments** + **Confirmation of Payee**
+("or another business payment tool" per the QDay page).
+
+## How this differs from what is already out there
+
+| Existing work | What it does | How AevumEscrow differs |
+|---|---|---|
+| Starter-kit `Checkout.sol` | Buyer pays the merchant immediately; `Paid` event is the receipt | Escrow holds funds until delivery is confirmed; adds refund / cancel / auto-release and payee-name checks |
+| RelayPay (github.com/honyg143/Relaypay) | Batch payments; schedule a batch, an agent pays it at due time inside caps; RelayDrops = one-to-many claim page | Single invoice, two-party escrow with a delivery-confirmation state machine (Locked → Delivered → Released, with Refunded / Cancelled); no batching, no scheduling, no agent |
+| x402-aevum (github.com/aryandehdashti/x402-aevum) | HTTP-402 payment gate settling tUSD8 via EIP-3009 | No pay-per-request gate; a merchant checkout escrow instead |
+
+## Network (verified 2026-11-29, official docs)
+
+| Item | Value |
+|---|---|
+| Network | QDay Aevum Testnet |
+| Chain ID | 44005 (`0xabe5`) |
+| RPC | https://rpc-test.qday.info (HTTPS only, no WebSocket) |
+| Explorer | https://explorer-test.qday.info |
+| Gas token | tQDAY, ~1 gwei |
+| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, EIP-2612 permit + EIP-3009 |
+| EVM | Shanghai (no Cancun opcodes, no transient storage) |
+| Faucet | https://faucet.qday.info (web) or Discord `/faucet` (1 tQDAY + 5 tUSD8) |
+
+Notes from the official docs: explorer contract verification is not working
+yet — share the contract address and the exact deployed commit instead of a
+verification link. Only test tokens; no tokens are issued or promised.
+
+## Run it locally (no funds, no wallet needed for tests)
+
+```bash
+npm install
+npm run compile   # solc, EVM Shanghai; writes abi/*.json
+npm test          # 7 end-to-end tests on an in-memory chain (ganache, chain 44005)
+```
+
+`npm test` covers: happy path (lock → delivered → confirm → merchant paid
+in full), payee-name mismatch revert, creation guards (zero amount, past
+deadline, duplicate order id, self-payment), cancel-before-delivery refund,
+refund after deadline, release after deadline, and terminal-state finality
+(no double release, no confirm on Locked).
+
+Known test-harness quirk (documented in test/escrow.test.mjs): revert
+assertions use `staticCall` (eth_call). A reverted *send* attempt goes
+through gas estimation on ganache, and a failed estimation leaves the
+signer's next send failing too. The contract itself is unaffected — this
+was verified by sending the same calls with an explicit gas limit.
+
+`contracts/MockUSD8.sol` is **local testing only**: anyone can mint it, so
+it must never be deployed to Aevum Testnet. On testnet the escrow uses the
+real tUSD8 address above.
+
+## Deploy to Aevum Testnet
+
+```bash
+# 1. Fresh TEST-ONLY wallet. Never the payout wallet, never a real key.
+#    Fund it from the faucet (faucet.qday.info or Discord /faucet).
+# 2. Compile, then deploy with the key from the environment only:
+npm run compile
+DEPLOYER_KEY=<test-only key> node scripts/deploy.mjs
+# 3. Paste the printed address into demo/index.html, then open demo/index.html
+#    in a browser with MetaMask and walk the flow (steps 1–4 on the page).
+```
+
+`scripts/deploy.mjs` refuses to run without `DEPLOYER_KEY`, refuses the
+wrong chain, and writes only the address + tx hash to `deployment.json`
+(no keys ever touch disk). `.env` files are git-ignored.
+
+## Known limitations (v1, stated honestly)
+
+- No third-party arbitrator: the delivery deadline is the dispute window.
+  If the buyer believes the goods are wrong, they must not confirm and must
+  raise it with the merchant before the deadline; after the deadline a
+  delivered order releases. Dispute arbitration is future work, not a
+  hidden feature.
+- Payee names are first-come, first-served strings with no identity
+  attestation (QDay's ERC-8004 registry is still in internal testing and
+  is not open for this challenge, per the starter-kit docs).
+- The demo page loads ethers v6 from a CDN; the contract + tests have no
+  CDN dependency.
+
+## Submission checklist (what is still needed)
+
+See `checklist.md` (owner-only steps). Not submitted yet: no public repo,
+no testnet deployment, no DoraHacks submission — all three need the owner.
