@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AevumEscrow — tUSD8 merchant escrow demo (Aevum Testnet)</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  input { width: 100%; padding: .5rem; box-sizing: border-box; }
+  button { margin: .4rem .3rem .4rem 0; padding: .5rem .9rem; cursor: pointer; }
+  #log { white-space: pre-wrap; background: #f4f4f4; padding: 1rem; min-height: 6rem; }
+  .warn { background: #fff3cd; padding: .8rem; }
+</style>
+</head>
+<body>
+<h1>AevumEscrow — demo</h1>
+<p>Merchant checkout escrow for tUSD8 on Aevum Testnet (chain 44005).
+Buyer locks tUSD8 for an invoice; merchant marks delivery; buyer confirms and
+funds release. If the merchant never delivers by the deadline, the buyer refunds.</p>
+<p class="warn"><strong>Testnet only.</strong> Use a fresh test-only wallet.
+Never paste a private key anywhere on this page. tUSD8 has no real value.</p>
+
+<label>Deployed AevumEscrow address (chain 44005)</label>
+<input id="contract" placeholder="0x... (paste after `node scripts/deploy.mjs`)">
+<p><button id="connect">1. Connect wallet + switch to Aevum (44005)</button>
+<span id="account"></span></p>
+
+<h2>2. Merchant: register payee name (optional, one-time)</h2>
+<label>Payee name (must match exactly what the buyer types)</label>
+<input id="payeeName" placeholder="Acme Store">
+<button id="registerPayee">Register payee</button>
+
+<h2>3. Buyer: create order (locks tUSD8 in escrow)</h2>
+<label>Order ID (any short text, e.g. INV-001)</label>
+<input id="orderId" value="INV-001">
+<label>Merchant address</label>
+<input id="merchant" placeholder="0x...">
+<label>Expected payee name</label>
+<input id="expectedName" placeholder="Acme Store">
+<label>Amount (tUSD8, e.g. 5 = 5 tUSD8)</label>
+<input id="amount" value="5">
+<label>Delivery deadline (hours from now, max 720)</label>
+<input id="hours" value="24">
+<button id="createOrder">Approve + create order</button>
+
+<h2>4. Order lifecycle</h2>
+<button id="markDelivered">Merchant: mark delivered</button>
+<button id="confirmReceipt">Buyer: confirm receipt (release)</button>
+<button id="releaseAfter">Anyone: release after deadline</button>
+<button id="refund">Buyer: refund after deadline</button>
+<button id="cancel">Buyer: cancel before delivery</button>
+<button id="lookup">Look up order</button>
+
+<h2>Log</h2>
+<pre id="log">Not connected.</pre>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.17.0/dist/ethers.min.js"></script>
+<script>
+const TUSD8 = "0x456569838f1d43009A91ebA4263147Afd7233483"; // official tUSD8, 6 decimals
+const RPC = "https://rpc-test.qday.info";
+const EXPLORER = "https://explorer-test.qday.info";
+const ABI = [
+  "function registerPayee(string name)",
+  "function createOrder(bytes32 orderId, address merchant, string expectedPayeeName, uint256 amount, uint256 deadline)",
+  "function markDelivered(bytes32 orderId)",
+  "function confirmReceipt(bytes32 orderId)",
+  "function releaseAfterDeadline(bytes32 orderId)",
+  "function refund(bytes32 orderId)",
+  "function cancel(bytes32 orderId)",
+  "function getOrder(bytes32 orderId) view returns (tuple(address payer, address merchant, string payeeName, uint256 amount, uint256 deadline, uint8 status))",
+  "function token() view returns (address)",
+];
+const ERC20_ABI = [
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address a) view returns (uint256)",
+  "function decimals() view returns (uint8)",
+];
+const STATUS = ["None", "Locked", "Delivered", "Released", "Refunded", "Cancelled"];
+const logEl = document.getElementById("log");
+function log(msg) { logEl.textContent += "\n" + msg; }
+function orderIdBytes() { return ethers.keccak256(ethers.toUtf8Bytes(document.getElementById("orderId").value.trim())); }
+function contractAddr() { return document.getElementById("contract").value.trim(); }
+let provider, signer, escrow;
+document.getElementById("connect").onclick = async () => {
+  if (!window.ethereum) { log("No injected wallet found (need MetaMask or similar)."); return; }
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send("wallet_addEthereumChain", [{ chainId: "0xabe5", chainName: "Aevum Testnet",
+    rpcUrls: [RPC], blockExplorerUrls: [EXPLORER], nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 } }]);
+  await provider.send("eth_requestAccounts", []);
+  signer = await provider.getSigner();
+  document.getElementById("account").textContent = "Connected: " + (await signer.getAddress());
+  log("Connected. Chain 44005 (Aevum Testnet).");
+};
+async function needContract() {
+  if (!signer) { log("Connect your wallet first (step 1)."); return null; }
+  if (!ethers.isAddress(contractAddr())) { log("Paste the deployed AevumEscrow address first."); return null; }
+  return new ethers.Contract(contractAddr(), ABI, signer);
+}
+async function send(txPromise, what) {
+  const tx = await txPromise;
+  log(what + " tx: " + tx.hash + " " + EXPLORER + "/tx/" + tx.hash);
+  await tx.wait();
+  log(what + " confirmed.");
+}
+document.getElementById("registerPayee").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.registerPayee(document.getElementById("payeeName").value.trim()), "registerPayee");
+};
+document.getElementById("createOrder").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  const amount = ethers.parseUnits(document.getElementById("amount").value.trim(), 6);
+  const hours = Number(document.getElementById("hours").value);
+  const deadline = Math.floor(Date.now() / 1000) + hours * 3600;
+  const token = new ethers.Contract(TUSD8, ERC20_ABI, signer);
+  await send(token.approve(await c.getAddress(), amount), "approve tUSD8");
+  await send(c.createOrder(orderIdBytes(), document.getElementById("merchant").value.trim(),
+    document.getElementById("expectedName").value.trim(), amount, deadline), "createOrder");
+};
+document.getElementById("markDelivered").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.markDelivered(orderIdBytes()), "markDelivered");
+};
+document.getElementById("confirmReceipt").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.confirmReceipt(orderIdBytes()), "confirmReceipt (release to merchant)");
+};
+document.getElementById("releaseAfter").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.releaseAfterDeadline(orderIdBytes()), "releaseAfterDeadline");
+};
+document.getElementById("refund").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.refund(orderIdBytes()), "refund");
+};
+document.getElementById("cancel").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  await send(c.cancel(orderIdBytes()), "cancel");
+};
+document.getElementById("lookup").onclick = async () => {
+  const c = await needContract(); if (!c) return;
+  const o = await c.getOrder(orderIdBytes());
+  log("Order " + document.getElementById("orderId").value.trim() + ": status=" + STATUS[Number(o.status)] +
+    ", payer=" + o.payer + ", merchant=" + o.merchant + ", payeeName=" + o.payeeName +
+    ", amount=" + ethers.formatUnits(o.amount, 6) + " tUSD8, deadline=" +
+    new Date(Number(o.deadline) * 1000).toISOString());
+};
+</script>
+</body>
+</html>
