@@ -46,13 +46,18 @@ check that stops payments to a mistyped or spoofed address.
 the merchant. No fees, no partial release. / 买家确认收货 → 全款放给商家。不收费、不分批放款。
 
 Safety rails, all on-chain: merchant never delivers by the deadline →
-buyer refunds (`refund`); buyer never confirms after delivery → anyone can
+buyer refunds (`refund`); delivery must be marked before the deadline —
+at the deadline the refund window opens and a late `markDelivered`
+reverts, so the merchant cannot block the refund with a last-second
+delivery claim; buyer never confirms after delivery → anyone can
 release after the deadline (`releaseAfterDeadline`), so a buyer cannot
 grief the merchant by stalling; buyer can cancel before delivery
-(`cancel`) for an immediate full refund. Reentrancy guard on every
+(`cancel`) for an immediate full refund. Orders record the amount that
+actually arrived from `transferFrom` (balance delta), so the escrow can
+never owe more than it holds — fee-on-transfer safe. Reentrancy guard on every
 fund-moving function; no admin backdoor; no upgrade path.
 
-链上安全兜底：到期没发货 → 买家退款（`refund`）；发货后买家一直不确认 → 到期后任何人可放款（`releaseAfterDeadline`），买家拖延坑不了商家；发货前买家可取消并立即全额退款（`cancel`）。所有动钱的函数都有重入锁；没有管理员后门；不可升级。
+链上安全兜底：到期没发货 → 买家退款（`refund`）；发货标记必须在截止前完成——截止一到退款窗口打开、迟到的 `markDelivered` 会被拒绝，商家没法用最后一秒的假发货堵住退款；发货后买家一直不确认 → 到期后任何人可放款（`releaseAfterDeadline`），买家拖延坑不了商家；发货前买家可取消并立即全额退款（`cancel`）。订单按 `transferFrom` 实际到账金额（余额差）记账，托管永远不会欠下比持有更多的钱——对收费型代币也安全。所有动钱的函数都有重入锁；没有管理员后门；不可升级。
 
 ## Architecture / 架构
 
@@ -68,7 +73,10 @@ On Aevum Testnet the escrow uses the real tUSD8.
 - `scripts/deploy.mjs` — testnet deploy (env key only, chain-id checked,
 writes address + tx hash only). / 测试网部署脚本（只读环境变量里的 key，会校验链 ID，只写地址和交易哈希）。
 - `test/escrow.test.mjs` — 7 end-to-end tests on an in-memory chain
-(ganache, chain 44005). / 7 个端到端测试（内存链 ganache，链 44005）。
+(ganache, chain 44005); `test/probes.test.mjs` — 10 adversarial probes
+(exact deadline boundaries, Confirmation-of-Payee lookalike bypasses,
+fee-on-transfer solvency, hostile-token reentrancy). 17/17 passing.
+/ 7 个端到端测试（内存链 ganache，链 44005）+ 10 个对抗性探针（截止时点精确边界、收款人姓名仿冒绕过、收费型代币偿付、恶意代币重入）。17/17 全过。
 
 State machine: `Locked → Delivered → Released`, with `Refunded` and
 `Cancelled` as terminal states. Every terminal state is final — no double
@@ -91,12 +99,17 @@ release, no confirm on a Locked order.
   Aevum Testnet; the contract address is pre-filled).
 / 在线演示：打开仓库里的 demo/index.html（静态页，MetaMask + Aevum 测试网；合约地址已预填）。
 - Deployed contract (Aevum Testnet, chain 44005):
-  `0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5` —
-  https://explorer-test.qday.info/address/0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5
-  (deploy tx `0xa1be8d37a6dc4b95c1e784a3c991318647570314c3e73f1bc5884146c22fca4c`,
-  deployed 2026-12-09, verified on-chain via RPC: code present, `token()`
-  returns the official tUSD8).
-/ 已部署合约（Aevum 测试网，链 44005）：地址与浏览器链接如上，部署交易哈希如上，2026-12-09 部署，已用 RPC 在链上核实。
+  `0x3F19245fA6168357Dbd5331924F79C69246575e4` —
+  https://explorer-test.qday.info/address/0x3F19245fA6168357Dbd5331924F79C69246575e4
+  (deploy tx `0x3095e1680b38bde7bcfd643496accb3f88f8a96498ab273b1ff51f50d06b5d1f`,
+  deployed 2026-12-09, verified on-chain via RPC: runtime code
+  byte-identical to this repo's build, `token()` returns the official
+  tUSD8; live smoke test create → lock → cancel → full refund passed.
+  This is v2: an adversarial review found two defects in the first
+  deployment — a missing deadline gate on `markDelivered` and
+  requested-amount accounting that a fee-on-transfer token could make
+  unpayable — both fixed and probe-covered; v1 is abandoned.)
+/ 已部署合约（Aevum 测试网，链 44005）：地址与浏览器链接如上，部署交易哈希如上，2026-12-09 部署，已用 RPC 在链上核实（运行时代码与本仓库构建逐字节一致）；真实 tUSD8 上做过建单→锁款→取消→全额退款的实盘冒烟测试。此为 v2：对抗性复检发现首版两处缺陷——`markDelivered` 缺截止门、按请求金额记账会被收费型代币打穿——均已修复并有探针覆盖，v1 已弃用。
 - Demo Day live presenter: **[TO FILL BY OWNER — solo builder, name to confirm]**
 / Demo Day 现场演示人：
 
