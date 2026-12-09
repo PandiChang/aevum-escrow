@@ -46,6 +46,24 @@ Safety rails (all enforced on-chain):
 Tracks: **Invoice Payments** + **Confirmation of Payee**
 ("or another business payment tool" per the QDay page).
 
+## Deployment (live on Aevum Testnet, chain 44005)
+
+Deployed 2026-12-09 and verified on-chain via RPC:
+
+| Item | Value |
+|---|---|
+| `AevumEscrow` | `0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5` |
+| Explorer | https://explorer-test.qday.info/address/0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5 |
+| Deploy tx | `0xa1be8d37a6dc4b95c1e784a3c991318647570314c3e73f1bc5884146c22fca4c` (status: success, block 5279798) |
+| Token (tUSD8) | `0x456569838f1d43009A91ebA4263147Afd7233483` |
+| Deployer | `0x106b1282E5C5af52fa695850E482f80579974fC0` (testnet-only wallet) |
+
+On-chain checks after deployment: contract code present (6,156 runtime
+bytes), `token()` returns the official tUSD8 address, `MAX_DEADLINE()`
+returns 30 days. Per the starter-kit docs, explorer source verification
+is not available yet — the address + this repo's source are the record.
+The demo page (`demo/index.html`) comes pre-filled with this address.
+
 ## How this differs from what is already out there
 
 | Existing work | What it does | How AevumEscrow differs |
@@ -126,5 +144,7 @@ wrong chain, and writes only the address + tx hash to `deployment.json`
 
 ## Submission checklist (what is still needed)
 
-See `checklist.md` (owner-only steps). Not submitted yet: no public repo,
-no testnet deployment, no DoraHacks submission — all three need the owner.
+See `checklist.md` (owner-only steps). Status as of 2026-12-09: testnet
+deployment is DONE (see Deployment above) and this public repo exists.
+Still outstanding: the DoraHacks submission itself (needs the owner's
+DoraHacks account, before 11 Dec 2026, 08:00 UTC).
