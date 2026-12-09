@@ -1,7 +1,7 @@
 # AevumEscrow — DoraHacks submission draft (Aevum Builder Challenge #1)
 
-> Status: DRAFT — not submitted. Items marked **[TO FILL BY OWNER]** are
-> genuinely not done yet (no repo, no testnet deployment, no submission).
+> Status: deployment DONE 2026-12-09 (contract live on Aevum Testnet,
+> public repo live). Only the DoraHacks submission itself is outstanding.
 > Nothing in this draft invents an address, a link, a score, or a result.
 
 ---
@@ -85,12 +85,18 @@ release, no confirm on a Locked order.
 
 ## Links / 链接
 
-- Public GitHub repo: **[TO FILL BY OWNER — repo does not exist yet]**
-/ 公开 GitHub 仓库：
-- Live demo: **[TO FILL BY OWNER — deploy first, then paste the demo URL]**
-/ 在线演示：
-- Deployed contract (Aevum Testnet, chain 44005): **[TO FILL BY OWNER — not deployed yet]**
-/ 已部署合约（Aevum 测试网，链 44005）：
+- Public GitHub repo: https://github.com/PandiChang/aevum-escrow
+/ 公开 GitHub 仓库：https://github.com/PandiChang/aevum-escrow
+- Live demo: open `demo/index.html` from the repo (static page, MetaMask +
+  Aevum Testnet; the contract address is pre-filled).
+/ 在线演示：打开仓库里的 demo/index.html（静态页，MetaMask + Aevum 测试网；合约地址已预填）。
+- Deployed contract (Aevum Testnet, chain 44005):
+  `0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5` —
+  https://explorer-test.qday.info/address/0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5
+  (deploy tx `0xa1be8d37a6dc4b95c1e784a3c991318647570314c3e73f1bc5884146c22fca4c`,
+  deployed 2026-12-09, verified on-chain via RPC: code present, `token()`
+  returns the official tUSD8).
+/ 已部署合约（Aevum 测试网，链 44005）：地址与浏览器链接如上，部署交易哈希如上，2026-12-09 部署，已用 RPC 在链上核实。
 - Demo Day live presenter: **[TO FILL BY OWNER — solo builder, name to confirm]**
 / Demo Day 现场演示人：
 
