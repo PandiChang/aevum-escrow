@@ -165,3 +165,14 @@ transfer reverts. Payouts can never exceed funds held.
 - **BUIDL 53843 still points at v1** (address + explorer link in the
   appended deployment block, demo link, video description) — updating
   it is browser work, handed back to the caller with a concrete list.
+
+## Round-2 addendum — field comparison + docs polish
+- The public builds list (dorahacks.io/hackathon/qday/build) rejects
+  plain fetches (HTTP 405), so the field comparison is grounded on one
+  competitor's public project page (AutoTasker Hub, same challenge)
+  plus our own submission facts — not a full field survey.
+- Competitor includes that we lacked, now fixed in-repo: an ASCII
+  state-machine diagram and a dedicated on-chain evidence table
+  (deploy + smoke txs) in README.md. Still outstanding (BUIDL-page
+  only, caller's list): custom logo (ours is "Default"), screenshots
+  or diagram inside the BUIDL description.
