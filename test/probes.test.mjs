@@ -173,7 +173,11 @@ test("PROBE markDelivered after deadline reverts; buyer refund still works", asy
   const ctx = await setup(mockJson);
   const { provider, buyer, merchant, token, escrow } = ctx;
   const id = oid("late-deliver");
-  const dl = await makeOrder(ctx, id, 3);
+  // 15s (not 3s): on a slow/shared machine the approve + createOrder sends
+  // can take longer than a 3s deadline to land, which made this probe flaky
+  // (observed once under load, 2026-12-10). The assertion is unchanged:
+  // the order is created well before its deadline, then time advances past it.
+  const dl = await makeOrder(ctx, id, 15);
   await advancePast(provider, dl + 2n); // past the deadline, order still Locked
   await expectSendFail(escrow.connect(merchant).markDelivered(id, { gasLimit: 300000 }));
   assert.equal((await escrow.getOrder(id)).status, 1n); // still Locked
