@@ -3,6 +3,12 @@
 Checked 2026-11-29 (CST) by the bounty pipeline. All claims below cite the
 page or the command that produced them; nothing here is invented.
 
+> Addendum 2026-12-10: §4 below ("NOT deployed / NOT submitted") was true
+> on 2026-11-29 and is kept as the historical record. It is superseded:
+> the contract was deployed 2026-12-09 (v2:
+> `0x3F19245fA6168357Dbd5331924F79C69246575e4`) and the project was
+> submitted to DoraHacks the same day (BUIDL 53843). See RECHECK.md.
+
 ## 1. Official rules (read, not guessed)
 
 ### DoraHacks page — https://dorahacks.io/hackathon/qday/detail
