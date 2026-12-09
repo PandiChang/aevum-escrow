@@ -1,5 +1,10 @@
 # Owner checklist — Aevum Builder Challenge #1 (only steps that need you)
 
+> Status 2026-12-10: steps 1–4 are DONE (contract v2 deployed, public
+> repo live, submitted to DoraHacks 2026-12-09 as BUIDL 53843). Only
+> step 5 remains, and only if the entry reaches the Top 5. This file is
+> kept as the record of the owner steps.
+
 Everything else is already built and tested (see README.md). Do these in
 order. Nothing here asks you to send a password or a private key in chat.
 
