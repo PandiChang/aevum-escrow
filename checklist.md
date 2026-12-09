@@ -44,6 +44,8 @@ order. Nothing here asks you to send a password or a private key in chat.
 
 ## Already done (you do NOT need to do these)
 - Rules verified on the official DoraHacks + QDay + starter-kit pages.
-- Contract written from scratch, compiled (Shanghai EVM), 7/7 tests pass.
+- Contract written from scratch, compiled (Shanghai EVM), 17/17 tests pass
+  (7 end-to-end + 10 adversarial probes; v2 redeployed 2026-12-09 after the
+  probe round found and fixed two defects — see README "Why v2").
 - Demo page, deploy script, README, submission draft written.
 - No fee / deposit / payment made; no wallet connected or signed.
