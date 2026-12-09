@@ -35,10 +35,16 @@ and buyers have no cheap, trust-minimized middle ground.
 Safety rails (all enforced on-chain):
 
 - Merchant never delivers by the deadline → buyer refunds (`refund`).
+  Delivery must be marked before the deadline: at the deadline the
+  refund window opens and a late `markDelivered` reverts, so a merchant
+  cannot block the refund with a last-second delivery claim.
 - Buyer never confirms after delivery → anyone can release after the
   deadline (`releaseAfterDeadline`); a buyer cannot grief the merchant
   by stalling forever.
 - Buyer can cancel before delivery (`cancel`) for an immediate full refund.
+- Orders record the amount that actually arrived from `transferFrom`
+  (balance delta), so the escrow can never owe more than it holds —
+  fee-on-transfer safe.
 - Checks-effects-interactions + a reentrancy guard on every fund-moving
   function; no admin backdoor, no upgrade path, no fee collector.
 - Every state is terminal exactly once (Released / Refunded / Cancelled).
@@ -52,17 +58,29 @@ Deployed 2026-12-09 and verified on-chain via RPC:
 
 | Item | Value |
 |---|---|
-| `AevumEscrow` | `0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5` |
-| Explorer | https://explorer-test.qday.info/address/0xe7BA429eD9A14da596c86E5F19d5571A8997Eab5 |
-| Deploy tx | `0xa1be8d37a6dc4b95c1e784a3c991318647570314c3e73f1bc5884146c22fca4c` (status: success, block 5279798) |
+| `AevumEscrow` | `0x3F19245fA6168357Dbd5331924F79C69246575e4` |
+| Explorer | https://explorer-test.qday.info/address/0x3F19245fA6168357Dbd5331924F79C69246575e4 |
+| Deploy tx | `0x3095e1680b38bde7bcfd643496accb3f88f8a96498ab273b1ff51f50d06b5d1f` (status: success, block 5283128) |
 | Token (tUSD8) | `0x456569838f1d43009A91ebA4263147Afd7233483` |
 | Deployer | `0x106b1282E5C5af52fa695850E482f80579974fC0` (testnet-only wallet) |
 
-On-chain checks after deployment: contract code present (6,156 runtime
-bytes), `token()` returns the official tUSD8 address, `MAX_DEADLINE()`
-returns 30 days. Per the starter-kit docs, explorer source verification
-is not available yet — the address + this repo's source are the record.
-The demo page (`demo/index.html`) comes pre-filled with this address.
+On-chain checks after deployment: contract code present (6,566 runtime
+bytes, byte-identical to the local build of this repo's source),
+`token()` returns the official tUSD8 address, `MAX_DEADLINE()` returns
+30 days, plus a live smoke test on the real tUSD8 (create order → lock
+1 tUSD8 → cancel → full refund, roundtrip clean). Per the starter-kit
+docs, explorer source verification is not available yet — the address +
+this repo's source are the record. The demo page (`demo/index.html`)
+comes pre-filled with this address.
+
+**Why v2:** this is the second deployment of the day. An adversarial
+second-pass review (see `test/probes.test.mjs`, 10 probes) found two
+defects in v1 (`0xe7BA…Eab5`, abandoned): `markDelivered` had no
+deadline gate, so a merchant could claim delivery after the deadline
+and block the buyer's refund; and orders recorded the requested amount
+rather than the amount actually received, which a fee-on-transfer
+token could make unpayable. Both are fixed here and covered by probes;
+the full suite is 17/17 (7 end-to-end + 10 adversarial probes).
 
 ## How this differs from what is already out there
 
@@ -94,7 +112,7 @@ verification link. Only test tokens; no tokens are issued or promised.
 ```bash
 npm install
 npm run compile   # solc, EVM Shanghai; writes abi/*.json
-npm test          # 7 end-to-end tests on an in-memory chain (ganache, chain 44005)
+npm test          # 17 tests (7 end-to-end + 10 adversarial probes) on an in-memory chain (ganache, chain 44005)
 ```
 
 `npm test` covers: happy path (lock → delivered → confirm → merchant paid
