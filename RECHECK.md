@@ -176,3 +176,123 @@ transfer reverts. Payouts can never exceed funds held.
   (deploy + smoke txs) in README.md. Still outstanding (BUIDL-page
   only, caller's list): custom logo (ours is "Default"), screenshots
   or diagram inside the BUIDL description.
+
+## 查库查重结论（补记，2026-12-09 23:50）
+- 我方此前未交过本场（Aevum Builder Challenge #1 首交，BUIDL 53843）；无重复提交。
+- 与队友作品无雷同：队长 Aevum PayLink（BUIDL 53782）为直付链接机制，我方 AevumEscrow 为双人托管合约（买家锁款、确认后释放，含退款/取消、到期退款、超时自动释放与收款人姓名核对），角度与实现均不同，提交前已核。
+
+---
+
+# RECHECK — round 3: pre-deadline adversarial sweep (2026-12-10 ~04:55 CST)
+
+Ordered as the top-priority item of a full sweep. Method: re-verify every
+public deliverable from scratch, assume prior rounds missed something.
+Window: BUIDL 53843 remains editable until the final deadline
+2026-12-11 16:00 CST (per the main session; the DoraHacks page itself
+cannot be text-fetched from here — see below).
+
+## 1. DoraHacks BUIDL page — COULD NOT be fetched directly
+- `browser.open https://dorahacks.io/build/53843` → HTTP 405 (upstream
+  rejected), the same behaviour recorded in round 2 for the builds list.
+  A web search for the BUIDL did not surface its content either.
+- Therefore the BUIDL page's current text was NOT independently verified
+  in this round; nothing below claims otherwise. Status "Approved",
+  track and field values rest on the main session's handoff.
+- Corroboration obtained indirectly: the v2 demo video the main session
+  says is linked from the BUIDL (YouTube `zz466IRpAWk`) is publicly
+  reachable, titled "AevumEscrow — Trustless Escrow for tUSD8 Payments |
+  Aevum Builder Challenge #1", and its description carries the v2
+  contract address, the live demo URL and the repo URL (all correct).
+- STILL OPEN (needs main session, logged-in browser, before
+  2026-12-11 16:00 CST): eyeball the BUIDL description's appended
+  deployment block and confirm it shows the v2 address
+  `0x3F19245fA6168357Dbd5331924F79C69246575e4` + v2 deploy tx
+  `0x3095e168…f50d06b5d1f` (not the v1 `0xe7BA…Eab5` block appended at
+  first submission), and that the video link is `zz466IRpAWk`.
+
+## 2. GitHub repo — verified live
+- https://github.com/PandiChang/aevum-escrow is PUBLIC, MIT, main branch;
+  README rendered matches the local README (v2 address, deploy tx, smoke
+  txs, evidence table). No keys/secrets in the tree; `deployment.json`
+  and videos are not in the repo. Demo file present under `demo/`.
+
+## 3. Live demo — verified live
+- https://pandichang.github.io/aevum-escrow/demo/ returns the demo page;
+  the underlying `demo/index.html` (same source as local) pre-fills the
+  v2 contract address and the official tUSD8 address; chain 44005 config
+  (RPC/explorer/0xabe5) correct.
+
+## 4. On-chain re-verification (RPC, this round, independent)
+- `eth_getCode` at v2: 6,566 runtime bytes. Recompiled the local source
+  with the repo's exact settings (solc 0.8.39, Shanghai, optimizer 200):
+  runtime is byte-identical to the chain EXCEPT the slots occupied by
+  the immutable tUSD8 address (local build has zero placeholders) — and
+  the trailing CBOR metadata hash matches exactly, i.e. the deployed
+  contract was compiled from precisely this source. (Round-2's
+  "byte-identical" claim is hereby made precise: identical modulo the
+  immutable slot, which is the strongest form available for a contract
+  with an immutable.)
+- `token()` = `0x456569838f1d43009A91ebA4263147Afd7233483` (official
+  tUSD8); `MAX_DEADLINE()` = 2,592,000 s (30 days). v1 address still has
+  code (6,156 bytes) and remains abandoned/unreferenced.
+
+## 5. Tests — one flake found, fixed, suite green
+- First full `npm test` this round: 16/17 — probe 1
+  ("markDelivered after deadline") failed with `OrderNotFound` at the
+  post-attempt `getOrder`. Probes alone re-ran 10/10. Diagnosis: the
+  probe used a 3-second order deadline; on this slow shared VM the
+  approve + createOrder sends can land after it under load (the same
+  real-clock harness sensitivity documented in round 2). Harness
+  fragility, NOT a contract defect — the deployed contract is untouched
+  and its behaviour is covered by the other boundary probes.
+- Fix: probe 1 deadline 3s → 15s with an explanatory comment (assertion
+  unchanged). Full suite re-run after the fix: **17/17 pass**.
+
+## 6. Content defects found in the repo and FIXED this round
+1. README "Submission checklist (what is still needed)" claimed the
+   DoraHacks submission was still outstanding — stale since 2026-12-09.
+   Replaced with a "Submission status" section (BUIDL 53843, links,
+   edit deadline, Demo Day).
+2. README heading "Known limitations (v1, stated honestly)" — the "(v1)"
+   label was stale; the limitations describe the current v2. Removed.
+3. README called `registerPayee` "optional, one-time" — re-registration
+   is in fact allowed (and probe-covered). Corrected.
+4. draft.md header claimed the submission was outstanding; the Demo Day
+   presenter and Team sections still held "[TO FILL BY OWNER]"
+   placeholders; the live-demo line pointed only at the repo file.
+   All fixed (submitted status + BUIDL link; presenter/member =
+   Pandi Chang / PandiChang; Pages demo URL added).
+5. checklist.md had no completion status — added a 2026-12-10 status
+   note (steps 1–4 done; only Demo Day remains, if Top 5).
+6. verification.md §4 ("NOT deployed / NOT submitted", true on
+   2026-11-29) had no superseded marker — added a dated addendum
+   pointing to the v2 deployment, the submission, and this file.
+7. PROGRESS.md top status line still said "BUIDL page still points at
+   v1" — replaced with a pointer to the round-3 entry appended below it.
+- Historical v1 mentions elsewhere (README "Why v2", PROGRESS log
+  entries) are accurate history and were deliberately left unchanged.
+
+## 7. Rules cross-check (against verification.md §1, the recorded rules)
+- Required package: public repo ✓, Aevum integration evidence (contract
+  address + explorer + txs in README/BUIDL draft) ✓, live deployment /
+  working demo ✓ (Pages), video ✓ (public, v2), documentation ✓
+  (problem/architecture/workflow/tech in README + draft). Solo entry
+  allowed ✓. Test tokens only ✓. MIT license ✓. No fee/deposit ✓.
+- No disqualifiers found: repo public, demo live, video publicly
+  reachable (not private), contract live on the required testnet,
+  v2 address consistent across README / demo / deployment.json /
+  draft.md / YouTube description.
+
+## 8. Fixes pushed to GitHub (Contents API, one commit per file)
+- test/probes.test.mjs → 12afcd5fef16967d4728f9d2a50c944a0ebe7998
+- README.md → 7252675b8276f7211af595fb7b3d07aebee371a0
+- draft.md → ae161d916a57c72ffcab21d77c3837df1062a1e6
+- checklist.md → 10669fd61e61be35ebecc36055449c61f3cf9076
+- verification.md → ef0ff2590d936a614ca599135bd065a46f756f2b
+- PROGRESS.md → 97ea68682f8f1212db5d758199630a3d1bee4904
+- (This RECHECK.md round-3 append is pushed in the commit that follows;
+  its hash is reported to the caller, not recorded here.)
+
+## 查库查重结论（本轮复核）
+- 与第 2 轮结论一致、无变化：本场我方仅此一份（BUIDL 53843）；与队长
+  Aevum PayLink（BUIDL 53782，直付链接）机制不同，无雷同。
