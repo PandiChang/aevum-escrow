@@ -131,6 +131,37 @@ page or the command that produced them; nothing here is invented.
   connected here); it is a static page for the owner to open after
   deployment.
 
+## 3b. Faucet retry (2026-12-09, pipeline, testnet auto wallet)
+
+- Deploy wallet switched to the pipeline's testnet auto wallet
+  `0x106b1282E5C5af52fa695850E482f80579974fC0` (per the owner's
+  2026-12-08 decision for testnet projects). Key verified locally: the
+  restricted key file derives exactly this address; key never printed
+  or copied anywhere.
+- Balance on chain 44005 re-checked via RPC: **0 tQDAY, 0 tUSD8**.
+- Web faucet contract `0xE5074CBbd046AFb491EB8692abD6cF7ECCC6dEE5`
+  (used by both faucet.qday.info and the wiki widget) is **paused
+  on-chain**: `paused()` returns true, a simulated `claim(address)`
+  reverts with the custom error `Paused()`, the contract's own tQDAY
+  balance is 0, and the explorer shows an owner `setPaused` tx on
+  2026-10-20 after a burst of failing claims on 2026-10-10. So the web
+  faucet is down for everyone, not just us. Independently, its FAQ
+  requires the recipient to hold ~0.0001 ETH / 1 USDT / 1 USDC on
+  Ethereum mainnet; the auto wallet holds 0 of all three (checked
+  2026-12-09), so it would fail that gate too.
+- Remaining official channel: **Discord `/faucet`** (starter-kit docs
+  recommend it for challenge participants): join QDay Discord, react ✅
+  in `#verify` for the Verified role, then `/faucet` + wallet address
+  in the faucet channel → 1 tQDAY + 5 tUSD8, once per Discord account
+  and per address, **no mainnet-balance check**. Needs the owner's
+  Discord account (cyd2334) — a ~2 minute owner step, still pending.
+- Deploy readiness re-verified 2026-12-09: `npm run compile` OK,
+  `npm test` 7/7 pass. New `scripts/deploy-auto.mjs` loads the key
+  from the restricted file in-memory, verifies the derived address and
+  the tQDAY balance, then runs the deploy — one command once funded.
+  Deploying `Checkout`-sized contracts costs well under 0.01 tQDAY, so
+  the Discord faucet's 1 tQDAY is ~100x what deployment needs.
+
 ## 4. What is NOT verified / NOT done (honest list)
 
 - NOT deployed to Aevum Testnet (needs the owner's fresh test-only wallet
