@@ -1,8 +1,10 @@
 # AevumEscrow — DoraHacks submission draft (Aevum Builder Challenge #1)
 
-> Status: deployment DONE 2026-12-09 (contract live on Aevum Testnet,
-> public repo live). Only the DoraHacks submission itself is outstanding.
-> Nothing in this draft invents an address, a link, a score, or a result.
+> Status: SUBMITTED 2026-12-09 as DoraHacks BUIDL 53843
+> (https://dorahacks.io/build/53843); contract v2 live on Aevum Testnet,
+> public repo live. This draft is retained as the record of the submitted
+> text. Nothing in this draft invents an address, a link, a score, or a
+> result.
 
 ---
 
@@ -95,9 +97,10 @@ release, no confirm on a Locked order.
 
 - Public GitHub repo: https://github.com/PandiChang/aevum-escrow
 / 公开 GitHub 仓库：https://github.com/PandiChang/aevum-escrow
-- Live demo: open `demo/index.html` from the repo (static page, MetaMask +
-  Aevum Testnet; the contract address is pre-filled).
-/ 在线演示：打开仓库里的 demo/index.html（静态页，MetaMask + Aevum 测试网；合约地址已预填）。
+- Live demo: https://pandichang.github.io/aevum-escrow/demo/ (also in the
+  repo as `demo/index.html`; static page, MetaMask + Aevum Testnet; the
+  contract address is pre-filled).
+/ 在线演示：https://pandichang.github.io/aevum-escrow/demo/（仓库里也有 demo/index.html；静态页，MetaMask + Aevum 测试网；合约地址已预填）。
 - Deployed contract (Aevum Testnet, chain 44005):
   `0x3F19245fA6168357Dbd5331924F79C69246575e4` —
   https://explorer-test.qday.info/address/0x3F19245fA6168357Dbd5331924F79C69246575e4
@@ -110,8 +113,9 @@ release, no confirm on a Locked order.
   requested-amount accounting that a fee-on-transfer token could make
   unpayable — both fixed and probe-covered; v1 is abandoned.)
 / 已部署合约（Aevum 测试网，链 44005）：地址与浏览器链接如上，部署交易哈希如上，2026-12-09 部署，已用 RPC 在链上核实（运行时代码与本仓库构建逐字节一致）；真实 tUSD8 上做过建单→锁款→取消→全额退款的实盘冒烟测试。此为 v2：对抗性复检发现首版两处缺陷——`markDelivered` 缺截止门、按请求金额记账会被收费型代币打穿——均已修复并有探针覆盖，v1 已弃用。
-- Demo Day live presenter: **[TO FILL BY OWNER — solo builder, name to confirm]**
-/ Demo Day 现场演示人：
+- Demo Day live presenter: the solo builder, Pandi Chang
+  (DoraHacks profile: PandiChang).
+/ Demo Day 现场演示人：单人参赛者 Pandi Chang（DoraHacks 账号 PandiChang）。
 
 ## Demo script (3–5 min, live) / 演示脚本（3–5 分钟，现场）
 
@@ -157,6 +161,6 @@ attestation (QDay's ERC-8004 registry is not open for this challenge).
 ## Team / 团队
 
 Solo builder (per the owner's rule: do solo unless teaming is required).
-Member name and DoraHacks profile: **[TO FILL BY OWNER]**.
+Member: Pandi Chang — DoraHacks profile: PandiChang.
 
-单人参赛（按号主规矩：能单干就单干，除非必须组队）。成员姓名和 DoraHacks 资料：。
+单人参赛（按号主规矩：能单干就单干，除非必须组队）。成员：Pandi Chang，DoraHacks 账号 PandiChang。
