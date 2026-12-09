@@ -21,6 +21,16 @@ and buyers have no cheap, trust-minimized middle ground.
 
 ## The solution — one end-to-end flow
 
+```
+            createOrder          markDelivered         confirmReceipt
+  (none) ───────────────► Locked ───────────────► Delivered ───────────────► Released
+                            │                         │
+              cancel        │                         │ releaseAfterDeadline
+           (before dl)      │ refund (at/after dl)    │ (at/after dl, anyone)
+                            ▼                         ▼
+                        Cancelled / Refunded       Released
+```
+
 `AevumEscrow` (contracts/AevumEscrow.sol) holds tUSD8 for one invoice:
 
 1. **Merchant registers a payee name** (`registerPayee`, optional, one-time).
@@ -72,6 +82,14 @@ bytes, byte-identical to the local build of this repo's source),
 docs, explorer source verification is not available yet — the address +
 this repo's source are the record. The demo page (`demo/index.html`)
 comes pre-filled with this address.
+
+**On-chain evidence (all verifiable in the explorer):**
+
+| Action | Tx | Result |
+|---|---|---|
+| Deploy v2 | `0x3095e1680b38bde7bcfd643496accb3f88f8a96498ab273b1ff51f50d06b5d1f` | status success, block 5283128 |
+| Smoke: approve + createOrder (1 tUSD8) | `0xc58d63bb8433d78b3759b55029004fc76f6d8e972c0451ecb6eedecb1f972b90` | order Locked, recorded amount exactly 1,000,000 |
+| Smoke: cancel | `0x55e6f70d3db2b72e8e6c96156ea7ebeeb30b228dad1154482f3b53e2c37399e9` | full 1 tUSD8 refunded, roundtrip clean |
 
 **Why v2:** this is the second deployment of the day. An adversarial
 second-pass review (see `test/probes.test.mjs`, 10 probes) found two
