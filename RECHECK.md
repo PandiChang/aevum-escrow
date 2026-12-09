@@ -69,3 +69,99 @@ RECHECK record in the project dir, written at the time, not backfilled).
   (never sign with it). Deadline 2026-12-11 16:00 CST.
 - If Top 5: live Demo Day 2026-12-15 14:00 CST — the owner must attend
   in person; a pre-recorded video cannot replace attendance.
+
+---
+
+# RECHECK — round 2: adversarial second pass + v2 redeploy (2026-12-09 evening)
+
+Second-angle review of the SUBMITTED project (BUIDL 53843), per the
+owner's "反复检查、完善到精品" instruction. Method: assume the first pass
+was wrong; try to break the escrow. New probe suite:
+`test/probes.test.mjs` (10 probes, now part of `npm test`).
+
+## Environment note (probe tooling)
+
+This ganache build has no `evm_setNextBlockTimestamp` and applies
+`evm_increaseTime` with a lag, but block timestamps track the real
+clock exactly (verified empirically). Boundary probes therefore use
+short (3–6 s) deadlines and mine a block inside the exact target
+second, verifying the landing from the block itself. An early run of
+the probes produced 3 false alarms caused purely by the broken time
+control; those were diagnosed as harness artifacts (debug scripts,
+since removed) and re-run with the corrected method before any
+conclusion was drawn.
+
+## Findings
+
+### DEFECT 1 (High) — markDelivered had no deadline gate → refund race
+`markDelivered` never checked the clock. A merchant who never shipped
+could, at/after the deadline, mark the order Delivered — instantly
+blocking the buyer's `refund()` (Locked-only) and unlocking
+`releaseAfterDeadline()` for immediate payout. The documented safety
+rail "merchant never delivers by the deadline → buyer refunds" was
+race-dependent. Confirmed by real-send probes (post-deadline and
+exactly-at-deadline marks both succeeded on v1).
+**Fix:** `markDelivered` now reverts `DeadlinePassed()` when
+`block.timestamp >= deadline` (delivery window = strictly before the
+deadline, mirroring `cancel`).
+
+### DEFECT 2 (Medium) — requested-amount accounting → fee-on-transfer insolvency
+`createOrder` recorded the requested `amount`, not what arrived. With
+a fee-on-transfer token (probe: 10% fee mock), the escrow held 90
+against a recorded 100: payout of the recorded amount reverts forever
+(order stuck in Delivered) or, with several orders open, drains other
+buyers' funds. The deployed token (official tUSD8) takes no fee, so
+v1 was not exploitable as deployed — but the accounting was wrong.
+**Fix:** `createOrder` now measures the balance delta around
+`transferFrom` and records/emits the received amount; a zero-yield
+transfer reverts. Payouts can never exceed funds held.
+
+### Checked and found CORRECT (probes pass on both v1 logic and v2)
+- Exact deadline boundaries: refund opens AT the deadline, cancel
+  closes AT it, releaseAfterDeadline fires AT it and not 1 s before;
+  markDelivered (v2) succeeds 1 s before, reverts at it.
+- Confirmation-of-Payee: case differences, leading/trailing/double
+  spaces, trailing newline, empty string, Cyrillic lookalike and
+  zero-width-space variants of a registered name ALL revert; exact
+  name passes; 64-byte name OK, 65-byte and empty registrations
+  revert; re-registration does not rewrite existing orders.
+- Illegal transitions: confirm on Locked, double-confirm, confirm
+  after refund, cancel/refund after Delivered, auto-release on a
+  Locked order, stranger refund, stranger/double markDelivered — all
+  revert. Order ids are single-use forever, including after terminal
+  states. Late buyer confirmation (after deadline, Delivered) works.
+- Creation edges: zero amount, zero-address merchant, self-payment,
+  deadline == now, deadline == now + 30 days (OK), beyond (reverts).
+- Reentrancy: hostile token calling back into confirmReceipt during
+  payout cannot double-pay (paid exactly once, escrow drained to 0).
+- Stuck-funds audit: every non-terminal state has an exit (Locked →
+  cancel/refund/deliver; Delivered → confirm/auto-release). The only
+  residual is payer-key-loss while Locked (refund/cancel are
+  payer-only by design; recipient is hard-coded, and making refund
+  permissionless was considered and rejected as out-of-model scope
+  creep for this fix round — recorded here as a known design choice).
+
+## Fix verification
+- Recompiled (Shanghai): AevumEscrow runtime 6,566 bytes.
+- `npm test` = main suite 7/7 + probes 10/10 (probes failed 3/10 on v1
+  for exactly the two defects above, pass 10/10 on v2).
+
+## v2 deployment (2026-12-09, chain 44005)
+- **AevumEscrow v2: `0x3F19245fA6168357Dbd5331924F79C69246575e4`**
+- Deploy tx: `0x3095e1680b38bde7bcfd643496accb3f88f8a96498ab273b1ff51f50d06b5d1f`
+  (receipt status 1, block 5283128)
+- RPC verification: on-chain runtime code byte-identical to the local
+  build of the fixed source; `token()` = official tUSD8
+  `0x456569838f1d43009A91ebA4263147Afd7233483`; `MAX_DEADLINE()` = 30 days.
+- Live smoke test on the real tUSD8: createOrder (1 tUSD8, recorded
+  amount exactly 1,000,000) → cancel → full refund; roundtrip clean
+  (create tx `0xc58d63bb…f972b90`, cancel tx `0x55e6f70d…3e2c37399e9`).
+- v1 (`0xe7BA…Eab5`) abandoned: holds no funds (only deployment; the
+  5 tUSD8 never moved into it) and is referenced nowhere current.
+- Updated for v2: contracts/AevumEscrow.sol, abi/AevumEscrow.json,
+  deployment.json, README.md (deployment + "Why v2"), draft.md,
+  checklist.md, demo/index.html (pre-filled address), package.json
+  (probes in `npm test`). Repo re-synced via GitHub Contents API.
+- **BUIDL 53843 still points at v1** (address + explorer link in the
+  appended deployment block, demo link, video description) — updating
+  it is browser work, handed back to the caller with a concrete list.
