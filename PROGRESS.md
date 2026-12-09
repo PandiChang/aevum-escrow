@@ -2,7 +2,7 @@
 
 Updated 2026-12-09 ~20:05 CST.
 
-## Status: DEPLOYED + repo live. Only the DoraHacks submission remains.
+## Status: SUBMITTED (BUIDL 53843, Under Review) — v2 redeployed 2026-12-09 evening; BUIDL page still points at v1, update handed to caller.
 
 - Concept: **AevumEscrow** — merchant checkout escrow for tUSD8 on Aevum
   Testnet (Invoice Payments + Confirmation of Payee tracks). Funds are
@@ -33,3 +33,41 @@ Updated 2026-12-09 ~20:05 CST.
    draft.md text; payout address = owner's receiving-only EVM wallet.
 2. If Top 5: **live Demo Day 2026-12-15 14:00 CST** — owner must
    attend; pre-recorded video cannot replace attendance.
+
+## Demo video (2026-12-09 evening)
+
+- `demo-video.mp4` produced for the DoraHacks submission (demo video link
+  is required by the challenge): 104 s, 1920×1080 @ 30 fps, H.264 + AAC
+  (silent track), ~2.1 MB.
+- No narration: no TTS tool is installed locally and downloads were out of
+  scope, so the story is told with English text overlays.
+- Visuals: 8 designed cards (PIL, Noto Sans / DejaVu Sans Mono) — title,
+  problem, 4-step flow with state machine, Confirmation-of-Payee example
+  ("Acme Store" creates / "Acme Stor" reverts), safety rails, live
+  deployment proof (contract, deploy tx, block 5279798, RPC checks), tech
+  notes (7 passing tests, zero dependencies), closing card with repo,
+  live demo URL and contract address. Assembled with ffmpeg (slow zoom +
+  fades). All copy taken from draft.md / README.md; no invented facts.
+- Live-page screenshots were attempted first but this VM's network proxy
+  blocks headless Chrome page loads (ERR_TUNNEL_CONNECTION_FAILED), so the
+  deployment facts are presented as a proof card instead; the closing card
+  points viewers to the live demo and explorer.
+- Verified with ffprobe and by extracting frames at 5/30/47/66/100 s
+  (all render correctly, no blank frames).
+
+## 2026-12-09 20:31 CST — SUBMITTED
+- DoraHacks BUIDL 53843: https://dorahacks.io/build/53843 — status Under Review (verified on hackathon Builds list + detail page buttons changed to Manage Submission).
+- Track: Decentralized Payments; Experience: Mid-Level Developer (2-4 years); Prior hackathon: ETHGlobal Agentic Markets (Dec 2026); Looking for teammates: No.
+- Contact: Telegram @ChangPandi / Discord cyd2334.
+- Links on BUIDL: repo https://github.com/PandiChang/aevum-escrow ; demo https://pandichang.github.io/aevum-escrow/demo/ (Pages enabled 2026-12-09 20:1x, HTTP 200); video https://www.youtube.com/watch?v=qQ7I2Lcbt7Y (Unlisted, 1:45, text-overlay narration — no local TTS available).
+- Board sync post: bounty-team-board issue #254.
+- Follow-up running: verify contract address/explorer visible in BUIDL description; append deployment block if missing.
+- If Top 5: user must attend online Demo Day 2026-12-15 14:00 CST in person.
+- 2026-12-09 20:34 CST: BUIDL description verified — contract address/explorer were missing from the displayed description; deployment block (contract, explorer, deploy tx, tUSD8 token) appended via Edit, saved and re-verified visible on the public BUIDL page; submission status unchanged (still submitted, Decentralized Payments).
+
+## 2026-12-09 evening — Round-2 adversarial review + v2 redeploy
+- Second-pass probes (test/probes.test.mjs, 10 probes) found 2 real defects in v1: (1) markDelivered had no deadline gate → merchant could block buyer refund with a last-second delivery claim; (2) createOrder recorded the requested amount, not the received amount → fee-on-transfer insolvency/stuck funds. Full detail in RECHECK.md round 2.
+- Both fixed; suite now 17/17 (7 end-to-end + 10 probes). Contract recompiled (runtime 6,566 bytes).
+- **v2 deployed: `0x3F19245fA6168357Dbd5331924F79C69246575e4`**, tx `0x3095e1680b38bde7bcfd643496accb3f88f8a96498ab273b1ff51f50d06b5d1f`, block 5283128. RPC-verified byte-identical to local build; live tUSD8 smoke test (create → cancel → full refund) clean. v1 `0xe7BA…Eab5` abandoned, holds no funds.
+- Repo files updated + re-synced (contract, ABI, README, draft, checklist, demo pre-fill, package.json, RECHECK, PROGRESS).
+- PENDING (caller, browser): BUIDL 53843 still shows v1 address/explorer in the appended deployment block; demo page + video description fine after repo sync except the BUIDL text block. See final report list.
