@@ -11,12 +11,18 @@ pragma solidity ^0.8.20;
 ///           3. Buyer confirms receipt -> funds release to the merchant.
 ///         Safety rails:
 ///           - If the merchant never delivers by the deadline, the buyer
-///             refunds (refund()).
+///             refunds (refund()). Delivery must be marked BEFORE the
+///             deadline: at the deadline the refund window opens and a
+///             late markDelivered() reverts, so the merchant cannot block
+///             the refund by claiming delivery at the last second.
 ///           - If the buyer never confirms after delivery, anyone can
 ///             release after the deadline (releaseAfterDeadline()), so a
 ///             buyer cannot grief the merchant by stalling forever.
 ///           - The buyer can cancel (full refund) while the order is still
 ///             Locked and undelivered.
+///           - Orders record the amount that ACTUALLY arrived from
+///             transferFrom (balance delta), so a fee-on-transfer token
+///             can never make the escrow owe more than it holds.
 ///           - Confirmation of Payee: a merchant may register a
 ///             human-readable name; the buyer must pass the exact registered
 ///             name when creating the order, otherwise creation reverts.
@@ -76,6 +82,7 @@ contract AevumEscrow {
     error ZeroAddress();
     error ZeroAmount();
     error DeadlineInPast();
+    error DeadlinePassed();
     error DeadlineTooFar();
     error OrderExists();
     error OrderNotFound();
@@ -112,8 +119,10 @@ contract AevumEscrow {
     }
 
     /// @notice Buyer locks `amount` of tUSD8 for one invoice.
-    /// @dev State is set before the external token call (checks-effects-
-    ///      interactions); a failed transfer reverts the whole call.
+    /// @dev The order records the amount that actually arrived (balance
+    ///      delta around transferFrom), so payouts always match funds
+    ///      held even if the token skims a transfer fee. A failed or
+    ///      zero-yield transfer reverts the whole call.
     function createOrder(
         bytes32 orderId,
         address merchant,
@@ -133,26 +142,33 @@ contract AevumEscrow {
                 keccak256(bytes(expectedPayeeName))
             ) revert PayeeNameMismatch();
         }
+        uint256 balanceBefore = token.balanceOf(address(this));
+        if (!token.transferFrom(msg.sender, address(this), amount)) {
+            revert TransferFailed();
+        }
+        uint256 received = token.balanceOf(address(this)) - balanceBefore;
+        if (received == 0) revert ZeroAmount();
         orders[orderId] = Order({
             payer: msg.sender,
             merchant: merchant,
             payeeName: expectedPayeeName,
-            amount: amount,
+            amount: received,
             deadline: deadline,
             status: Status.Locked
         });
-        if (!token.transferFrom(msg.sender, address(this), amount)) {
-            revert TransferFailed();
-        }
-        emit OrderCreated(orderId, msg.sender, merchant, amount, deadline, expectedPayeeName);
+        emit OrderCreated(orderId, msg.sender, merchant, received, deadline, expectedPayeeName);
     }
 
-    /// @notice Merchant marks the order delivered. Only Locked -> Delivered.
+    /// @notice Merchant marks the order delivered. Only Locked -> Delivered,
+    ///         and only before the deadline: at the deadline the buyer's
+    ///         refund window opens, so a late delivery claim must not be
+    ///         able to block it.
     function markDelivered(bytes32 orderId) external {
         Order storage o = orders[orderId];
         if (o.status == Status.None) revert OrderNotFound();
         if (msg.sender != o.merchant) revert NotMerchant();
         if (o.status != Status.Locked) revert WrongStatus(o.status, Status.Locked);
+        if (block.timestamp >= o.deadline) revert DeadlinePassed();
         o.status = Status.Delivered;
         emit MarkedDelivered(orderId, msg.sender);
     }
