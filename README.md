@@ -33,7 +33,8 @@ and buyers have no cheap, trust-minimized middle ground.
 
 `AevumEscrow` (contracts/AevumEscrow.sol) holds tUSD8 for one invoice:
 
-1. **Merchant registers a payee name** (`registerPayee`, optional, one-time).
+1. **Merchant registers a payee name** (`registerPayee`, optional;
+   re-registering updates the name for future orders only).
 2. **Buyer creates an order** (`createOrder`): locks the exact tUSD8 amount,
    with a delivery deadline (max 30 days). If the merchant registered a name,
    the buyer must pass that exact name — a Confirmation-of-Payee check that
@@ -165,7 +166,7 @@ DEPLOYER_KEY=<test-only key> node scripts/deploy.mjs
 wrong chain, and writes only the address + tx hash to `deployment.json`
 (no keys ever touch disk). `.env` files are git-ignored.
 
-## Known limitations (v1, stated honestly)
+## Known limitations (stated honestly)
 
 - No third-party arbitrator: the delivery deadline is the dispute window.
   If the buyer believes the goods are wrong, they must not confirm and must
@@ -178,9 +179,12 @@ wrong chain, and writes only the address + tx hash to `deployment.json`
 - The demo page loads ethers v6 from a CDN; the contract + tests have no
   CDN dependency.
 
-## Submission checklist (what is still needed)
+## Submission status
 
-See `checklist.md` (owner-only steps). Status as of 2026-12-09: testnet
-deployment is DONE (see Deployment above) and this public repo exists.
-Still outstanding: the DoraHacks submission itself (needs the owner's
-DoraHacks account, before 11 Dec 2026, 08:00 UTC).
+Submitted to DoraHacks on 2026-12-09 as BUIDL 53843:
+https://dorahacks.io/build/53843 — the submission links this repo, the
+live demo at https://pandichang.github.io/aevum-escrow/demo/ and the
+demo video. The submission stays editable until the final deadline,
+11 Dec 2026, 08:00 UTC (16:00 CST). If this entry reaches the Top 5,
+the next step is the live Demo Day on 15 Dec 2026, 06:00 UTC
+(14:00 CST). See `checklist.md` for the owner-step history.
